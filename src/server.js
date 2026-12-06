@@ -143,6 +143,10 @@ app.post("/api/retrieve", async (req, res) => {
 app.post("/api/allocate", async (req, res) => {
   try {
     const { incidentId, targetDepotId, requestedQty } = req.body;
+    const qty = requestedQty ?? 4;
+    if (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0) {
+      return res.status(400).json({ success: false, error: "requestedQty must be a positive number" });
+    }
     const db = getDb();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
     if (!target) return res.status(404).json({ success: false, error: "Target Depot not found" });
@@ -152,7 +156,7 @@ app.post("/api/allocate", async (req, res) => {
       incidentId || "INC-DISPATCHER",
       target,
       candidates,
-      requestedQty || 4,
+      qty,
       3
     );
 
