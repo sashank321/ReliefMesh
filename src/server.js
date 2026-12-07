@@ -170,6 +170,12 @@ app.post("/api/demo/race", async (req, res) => {
   try {
     const db = getDb();
     const { count = 10, targetDepotId = "DEPOT-001", demand = 2 } = req.body;
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      return res.status(400).json({ success: false, error: "count must be an integer between 1 and 100" });
+    }
+    if (typeof demand !== "number" || !Number.isFinite(demand) || demand <= 0) {
+      return res.status(400).json({ success: false, error: "demand must be a positive number" });
+    }
     const candidates = await db.collection("resource_inventory").find({ status: "available" }).toArray();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
 
