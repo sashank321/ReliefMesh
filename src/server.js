@@ -379,6 +379,9 @@ app.post("/api/voice/ingest", async (req, res) => {
 app.post("/api/missions/simulate-movement", async (req, res) => {
   try {
     const { missionId = "MISSION-104", stepIndex = 0 } = req.body;
+    if (!Number.isInteger(stepIndex) || stepIndex < 0) {
+      return res.status(400).json({ success: false, error: "stepIndex must be a non-negative integer" });
+    }
     const db = getDb();
     const mission = await db.collection("active_missions").findOne({ _id: missionId });
     if (!mission) return res.status(404).json({ success: false, error: "Mission not found" });
