@@ -128,6 +128,9 @@ app.get("/api/state", async (req, res) => {
 app.post("/api/retrieve", async (req, res) => {
   try {
     const { query, coordinates, simulateTimeout, maxCandidates = 5 } = req.body;
+    if (!Number.isInteger(maxCandidates) || maxCandidates < 1 || maxCandidates > 20) {
+      return res.status(400).json({ success: false, error: "maxCandidates must be an integer between 1 and 20" });
+    }
     const coords = coordinates || [80.2680, 13.0810];
     const result = await retrievalService.retrieveCandidates(query || "blood", coords, {
       simulateApiTimeout: simulateTimeout ?? false,
