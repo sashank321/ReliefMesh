@@ -347,10 +347,18 @@ app.post("/api/reset", async (req, res) => {
 // 13. Voice Audio Emergency Ingestion (Whisper AI Simulation + Vernacular Mapping)
 app.post("/api/voice/ingest", async (req, res) => {
   try {
-    const { audioText = "bhaiya bypass pe paani bhar gaya khoon aur dawa chahiye", coordinates = [80.2680, 13.0810] } = req.body;
-    
+    const { audioText, coordinates } = req.body;
+    if (audioText != null && typeof audioText !== "string") {
+      return res.status(400).json({ success: false, error: "audioText must be a string" });
+    }
+    if (coordinates != null && (!Array.isArray(coordinates) || coordinates.length !== 2 || !coordinates.every(Number.isFinite) || coordinates[0] < -180 || coordinates[0] > 180 || coordinates[1] < -90 || coordinates[1] > 90)) {
+      return res.status(400).json({ success: false, error: "coordinates must be [longitude, latitude] with longitude between -180 and 180 and latitude between -90 and 90" });
+    }
+    const text = audioText || "bhaiya bypass pe paani bhar gaya khoon aur dawa chahiye";
+    const coords = coordinates || [80.2680, 13.0810];
+
     const transcription = {
-      rawTranscribedText: audioText,
+      rawTranscribedText: text,
       detectedLanguage: "hi-IN (Hindi Dialect)",
       confidence: 0.96,
       extractedSKUs: ["BLOOD-O-NEG", "MEDICINE-SURGICAL"],
@@ -360,7 +368,7 @@ app.post("/api/voice/ingest", async (req, res) => {
     broadcast("VOICE_INGESTED", transcription);
 
     // Pipe directly into 4-R Adaptive Retrieval
-    const retrievalResult = await retrievalService.retrieveCandidates(audioText, coordinates, {
+    const retrievalResult = await retrievalService.retrieveCandidates(text, coords, {
       simulateApiTimeout: false,
       maxCandidates: 5
     });
