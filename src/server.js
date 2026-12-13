@@ -12,6 +12,7 @@ import { AllocationWorker } from "./services/allocationWorker.mjs";
 import { HazardStreamDaemon } from "./services/hazardStreamDaemon.mjs";
 import { TelemetryStreamWorker } from "./services/telemetryStreamWorker.mjs";
 import { AgentHeartbeatWorker } from "./services/agentHeartbeatWorker.mjs";
+import { healthHandler } from "./routes/health.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,6 +60,10 @@ wss.on("connection", async (ws) => {
 });
 
 // REST API Endpoints
+
+// 0. Liveness probe — DB-independent, so it stays 200 when MongoDB is down
+// (unlike /api/status, which 500s when the DB is unreachable)
+app.get("/health", healthHandler);
 
 // 1. Cluster Status & Architecture Invariants
 app.get("/api/status", async (req, res) => {
