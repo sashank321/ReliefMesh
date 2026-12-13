@@ -48,6 +48,10 @@ ReliefMesh replaces this brittle stack with **one single MongoDB Atlas Operation
 # 1. Install dependencies
 npm install
 
+# 1b. Configure environment (see .env.example for all variables)
+cp .env.example .env
+# PORT (default 3000), MONGODB_URI (default local rs0 on 27018), DB_NAME (default reliefmesh)
+
 # 2. Bootstrap database schemas, 2dsphere indexes, and pre/post-images
 npm run bootstrap
 
