@@ -312,6 +312,9 @@ app.get("/api/agents/consensus", async (req, res) => {
 app.post("/api/chaos/partition-agent", async (req, res) => {
   try {
     const { agentId = "AGENT-CHARLIE-DRONE" } = req.body;
+    if (typeof agentId !== "string" || agentId.trim() === "") {
+      return res.status(400).json({ success: false, error: "agentId must be a non-empty string" });
+    }
     agentHeartbeatWorker.simulateAgentPartition(agentId);
     broadcast("CHAOS_PARTITION_INJECTED", { agentId });
     res.json({ success: true, message: `Heartbeats suppressed for ${agentId}. Awaiting MongoDB TTL expiry.` });
@@ -324,6 +327,9 @@ app.post("/api/chaos/partition-agent", async (req, res) => {
 app.post("/api/chaos/recover-agent", async (req, res) => {
   try {
     const { agentId = "AGENT-CHARLIE-DRONE" } = req.body;
+    if (typeof agentId !== "string" || agentId.trim() === "") {
+      return res.status(400).json({ success: false, error: "agentId must be a non-empty string" });
+    }
     agentHeartbeatWorker.recoverAgent(agentId);
     broadcast("CHAOS_AGENT_RECOVERED", { agentId });
     res.json({ success: true, message: `Heartbeats restored for ${agentId}.` });
