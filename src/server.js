@@ -12,6 +12,7 @@ import { AllocationWorker } from "./services/allocationWorker.mjs";
 import { HazardStreamDaemon } from "./services/hazardStreamDaemon.mjs";
 import { TelemetryStreamWorker } from "./services/telemetryStreamWorker.mjs";
 import { AgentHeartbeatWorker } from "./services/agentHeartbeatWorker.mjs";
+import { healthHandler } from "./routes/health.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,6 +60,10 @@ wss.on("connection", async (ws) => {
 });
 
 // REST API Endpoints
+
+// 0. Liveness probe — DB-independent, so it stays 200 when MongoDB is down
+// (unlike /api/status, which 500s when the DB is unreachable)
+app.get("/health", healthHandler);
 
 // 1. Cluster Status & Architecture Invariants
 app.get("/api/status", async (req, res) => {
@@ -128,6 +133,9 @@ app.get("/api/state", async (req, res) => {
 app.post("/api/retrieve", async (req, res) => {
   try {
     const { query, coordinates, simulateTimeout, maxCandidates = 5 } = req.body;
+    if (!Number.isInteger(maxCandidates) || maxCandidates < 1 || maxCandidates > 20) {
+      return res.status(400).json({ success: false, error: "maxCandidates must be an integer between 1 and 20" });
+    }
     if (query != null && typeof query !== "string") {
       return res.status(400).json({ success: false, error: "query must be a string" });
     }
@@ -149,6 +157,10 @@ app.post("/api/retrieve", async (req, res) => {
 app.post("/api/allocate", async (req, res) => {
   try {
     const { incidentId, targetDepotId, requestedQty } = req.body;
+    const qty = requestedQty ?? 4;
+    if (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0) {
+      return res.status(400).json({ success: false, error: "requestedQty must be a positive number" });
+    }
     const db = getDb();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
     if (!target) return res.status(404).json({ success: false, error: "Target Depot not found" });
@@ -158,7 +170,7 @@ app.post("/api/allocate", async (req, res) => {
       incidentId || "INC-DISPATCHER",
       target,
       candidates,
-      requestedQty || 4,
+      qty,
       3
     );
 
@@ -176,6 +188,12 @@ app.post("/api/demo/race", async (req, res) => {
   try {
     const db = getDb();
     const { count = 10, targetDepotId = "DEPOT-001", demand = 2 } = req.body;
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      return res.status(400).json({ success: false, error: "count must be an integer between 1 and 100" });
+    }
+    if (typeof demand !== "number" || !Number.isFinite(demand) || demand <= 0) {
+      return res.status(400).json({ success: false, error: "demand must be a positive number" });
+    }
     const candidates = await db.collection("resource_inventory").find({ status: "available" }).toArray();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
 
@@ -231,6 +249,9 @@ app.post("/api/demo/race", async (req, res) => {
 app.post("/api/demo/flood", async (req, res) => {
   try {
     const { level = 4.8, sensorId = "RIVER-GAUGE-RG04" } = req.body;
+    if (typeof level !== "number" || !Number.isFinite(level) || level < 0) {
+      return res.status(400).json({ success: false, error: "level must be a finite number >= 0" });
+    }
     broadcast("TELEMETRY_SPIKE", { sensorId, level });
 
     const breachResult = await telemetryWorker.ingestTelemetryReading(sensorId, level);
@@ -322,6 +343,9 @@ app.post("/api/depots/restock", async (req, res) => {
   try {
     const db = getDb();
     const { depotId, amount = 10 } = req.body;
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ success: false, error: "amount must be a positive number" });
+    }
     const filter = depotId ? { _id: depotId } : {};
     
     await db.collection("resource_inventory").updateMany(
@@ -385,6 +409,9 @@ app.post("/api/voice/ingest", async (req, res) => {
 app.post("/api/missions/simulate-movement", async (req, res) => {
   try {
     const { missionId = "MISSION-104", stepIndex = 0 } = req.body;
+    if (!Number.isInteger(stepIndex) || stepIndex < 0) {
+      return res.status(400).json({ success: false, error: "stepIndex must be a non-negative integer" });
+    }
     const db = getDb();
     const mission = await db.collection("active_missions").findOne({ _id: missionId });
     if (!mission) return res.status(404).json({ success: false, error: "Mission not found" });
