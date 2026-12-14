@@ -343,6 +343,9 @@ app.post("/api/depots/restock", async (req, res) => {
   try {
     const db = getDb();
     const { depotId, amount = 10 } = req.body;
+    if (depotId != null && (typeof depotId !== "string" || depotId.trim() === "")) {
+      return res.status(400).json({ success: false, error: "depotId must be a non-empty string" });
+    }
     if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ success: false, error: "amount must be a positive number" });
     }
