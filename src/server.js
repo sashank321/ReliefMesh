@@ -188,6 +188,9 @@ app.post("/api/demo/race", async (req, res) => {
     if (typeof demand !== "number" || !Number.isFinite(demand) || demand <= 0) {
       return res.status(400).json({ success: false, error: "demand must be a positive number" });
     }
+    if (typeof targetDepotId !== "string" || targetDepotId.trim() === "") {
+      return res.status(400).json({ success: false, error: "targetDepotId must be a non-empty string" });
+    }
     const candidates = await db.collection("resource_inventory").find({ status: "available" }).toArray();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
 
