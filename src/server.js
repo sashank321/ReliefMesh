@@ -23,6 +23,14 @@ const wss = new WebSocketServer({ server });
 
 app.use(cors());
 app.use(express.json());
+// Malformed JSON bodies: return the API's JSON error shape instead of
+// Express's default HTML error page, which API clients cannot parse.
+app.use((err, req, res, next) => {
+  if (err.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400)) {
+    return res.status(400).json({ success: false, error: "Request body must be valid JSON" });
+  }
+  return next(err);
+});
 app.use(express.static(path.join(__dirname, "../public")));
 
 let retrievalService = null;
