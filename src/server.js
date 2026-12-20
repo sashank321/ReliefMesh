@@ -440,6 +440,12 @@ app.post("/api/missions/simulate-movement", async (req, res) => {
   }
 });
 
+// Unknown API routes return the same JSON shape as every endpoint,
+// instead of Express's default HTML 404 page.
+app.use("/api", (req, res) => {
+  res.status(404).json({ success: false, error: "Route not found" });
+});
+
 // Start Server & Daemon
 const PORT = process.env.PORT || 3000;
 
