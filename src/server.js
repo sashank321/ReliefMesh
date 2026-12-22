@@ -144,6 +144,12 @@ app.post("/api/retrieve", async (req, res) => {
     if (!Number.isInteger(maxCandidates) || maxCandidates < 1 || maxCandidates > 20) {
       return res.status(400).json({ success: false, error: "maxCandidates must be an integer between 1 and 20" });
     }
+    if (query != null && typeof query !== "string") {
+      return res.status(400).json({ success: false, error: "query must be a string" });
+    }
+    if (coordinates != null && (!Array.isArray(coordinates) || coordinates.length !== 2 || !coordinates.every(Number.isFinite) || coordinates[0] < -180 || coordinates[0] > 180 || coordinates[1] < -90 || coordinates[1] > 90)) {
+      return res.status(400).json({ success: false, error: "coordinates must be [longitude, latitude] with longitude between -180 and 180 and latitude between -90 and 90" });
+    }
     const coords = coordinates || [80.2680, 13.0810];
     const result = await retrievalService.retrieveCandidates(query || "blood", coords, {
       simulateApiTimeout: simulateTimeout ?? false,
