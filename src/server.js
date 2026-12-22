@@ -431,6 +431,9 @@ app.post("/api/voice/ingest", async (req, res) => {
 app.post("/api/missions/simulate-movement", async (req, res) => {
   try {
     const { missionId = "MISSION-104", stepIndex = 0 } = req.body;
+    if (typeof missionId !== "string" || missionId.trim() === "") {
+      return res.status(400).json({ success: false, error: "missionId must be a non-empty string" });
+    }
     if (!Number.isInteger(stepIndex) || stepIndex < 0) {
       return res.status(400).json({ success: false, error: "stepIndex must be a non-negative integer" });
     }
