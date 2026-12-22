@@ -3,7 +3,7 @@
   "version": "4.0.0",
   "description": "ReliefMesh: Operational Crisis Coordination Engine - MongoDB 8.1+ Master Implementation",
   "type": "module",
-  "main": "server.js",
+  "main": "src/server.js",
   "scripts": {
     "bootstrap": "node src/database/bootstrapDatabase.mjs",
     "seed": "node src/database/seedData.mjs",

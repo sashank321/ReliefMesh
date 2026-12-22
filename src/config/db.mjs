@@ -6,6 +6,18 @@ dotenv.config();
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27018/reliefmesh?replicaSet=rs0&directConnection=true";
 const DB_NAME = process.env.DB_NAME || "reliefmesh";
 
+// Never log a MongoDB URI verbatim: on Atlas it can carry a username/password.
+// Redact any password, keep host/db visible so connection logs stay useful.
+export function redactMongoUri(uri) {
+  try {
+    const parsed = new URL(uri);
+    if (parsed.password) parsed.password = "***";
+    return parsed.toString();
+  } catch {
+    return String(uri).replace(/:\/\/[^@]+@/, "://***@");
+  }
+}
+
 let client = null;
 let db = null;
 
@@ -20,10 +32,10 @@ export async function connectToDatabase() {
     });
     await client.connect();
     db = client.db(DB_NAME);
-    console.log(`[MongoDB Core] Successfully connected to MongoDB Replica Set: ${MONGODB_URI}`);
+    console.log(`[MongoDB Core] Successfully connected to MongoDB Replica Set: ${redactMongoUri(MONGODB_URI)}`);
     return { client, db };
   } catch (error) {
-    console.error(`[MongoDB Core] Connection failed to ${MONGODB_URI}:`, error.message);
+    console.error(`[MongoDB Core] Connection failed to ${redactMongoUri(MONGODB_URI)}:`, error.message);
     throw error;
   }
 }

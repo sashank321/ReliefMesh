@@ -23,6 +23,14 @@ const wss = new WebSocketServer({ server });
 
 app.use(cors());
 app.use(express.json());
+// Malformed JSON bodies: return the API's JSON error shape instead of
+// Express's default HTML error page, which API clients cannot parse.
+app.use((err, req, res, next) => {
+  if (err.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400)) {
+    return res.status(400).json({ success: false, error: "Request body must be valid JSON" });
+  }
+  return next(err);
+});
 app.use(express.static(path.join(__dirname, "../public")));
 
 let retrievalService = null;
@@ -161,6 +169,12 @@ app.post("/api/allocate", async (req, res) => {
     if (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0) {
       return res.status(400).json({ success: false, error: "requestedQty must be a positive number" });
     }
+    if (typeof targetDepotId !== "string" || targetDepotId.trim() === "") {
+      return res.status(400).json({ success: false, error: "targetDepotId must be a non-empty string" });
+    }
+    if (incidentId != null && (typeof incidentId !== "string" || incidentId.trim() === "")) {
+      return res.status(400).json({ success: false, error: "incidentId must be a non-empty string" });
+    }
     const db = getDb();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
     if (!target) return res.status(404).json({ success: false, error: "Target Depot not found" });
@@ -193,6 +207,9 @@ app.post("/api/demo/race", async (req, res) => {
     }
     if (typeof demand !== "number" || !Number.isFinite(demand) || demand <= 0) {
       return res.status(400).json({ success: false, error: "demand must be a positive number" });
+    }
+    if (typeof targetDepotId !== "string" || targetDepotId.trim() === "") {
+      return res.status(400).json({ success: false, error: "targetDepotId must be a non-empty string" });
     }
     const candidates = await db.collection("resource_inventory").find({ status: "available" }).toArray();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
@@ -251,6 +268,9 @@ app.post("/api/demo/flood", async (req, res) => {
     const { level = 4.8, sensorId = "RIVER-GAUGE-RG04" } = req.body;
     if (typeof level !== "number" || !Number.isFinite(level) || level < 0) {
       return res.status(400).json({ success: false, error: "level must be a finite number >= 0" });
+    }
+    if (typeof sensorId !== "string" || sensorId.trim() === "") {
+      return res.status(400).json({ success: false, error: "sensorId must be a non-empty string" });
     }
     broadcast("TELEMETRY_SPIKE", { sensorId, level });
 
@@ -318,6 +338,9 @@ app.get("/api/agents/consensus", async (req, res) => {
 app.post("/api/chaos/partition-agent", async (req, res) => {
   try {
     const { agentId = "AGENT-CHARLIE-DRONE" } = req.body;
+    if (typeof agentId !== "string" || agentId.trim() === "") {
+      return res.status(400).json({ success: false, error: "agentId must be a non-empty string" });
+    }
     agentHeartbeatWorker.simulateAgentPartition(agentId);
     broadcast("CHAOS_PARTITION_INJECTED", { agentId });
     res.json({ success: true, message: `Heartbeats suppressed for ${agentId}. Awaiting MongoDB TTL expiry.` });
@@ -330,6 +353,9 @@ app.post("/api/chaos/partition-agent", async (req, res) => {
 app.post("/api/chaos/recover-agent", async (req, res) => {
   try {
     const { agentId = "AGENT-CHARLIE-DRONE" } = req.body;
+    if (typeof agentId !== "string" || agentId.trim() === "") {
+      return res.status(400).json({ success: false, error: "agentId must be a non-empty string" });
+    }
     agentHeartbeatWorker.recoverAgent(agentId);
     broadcast("CHAOS_AGENT_RECOVERED", { agentId });
     res.json({ success: true, message: `Heartbeats restored for ${agentId}.` });
@@ -343,6 +369,9 @@ app.post("/api/depots/restock", async (req, res) => {
   try {
     const db = getDb();
     const { depotId, amount = 10 } = req.body;
+    if (depotId != null && (typeof depotId !== "string" || depotId.trim() === "")) {
+      return res.status(400).json({ success: false, error: "depotId must be a non-empty string" });
+    }
     if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ success: false, error: "amount must be a positive number" });
     }
@@ -377,10 +406,18 @@ app.post("/api/reset", async (req, res) => {
 // 13. Voice Audio Emergency Ingestion (Whisper AI Simulation + Vernacular Mapping)
 app.post("/api/voice/ingest", async (req, res) => {
   try {
-    const { audioText = "bhaiya bypass pe paani bhar gaya khoon aur dawa chahiye", coordinates = [80.2680, 13.0810] } = req.body;
-    
+    const { audioText, coordinates } = req.body;
+    if (audioText != null && typeof audioText !== "string") {
+      return res.status(400).json({ success: false, error: "audioText must be a string" });
+    }
+    if (coordinates != null && (!Array.isArray(coordinates) || coordinates.length !== 2 || !coordinates.every(Number.isFinite) || coordinates[0] < -180 || coordinates[0] > 180 || coordinates[1] < -90 || coordinates[1] > 90)) {
+      return res.status(400).json({ success: false, error: "coordinates must be [longitude, latitude] with longitude between -180 and 180 and latitude between -90 and 90" });
+    }
+    const text = audioText || "bhaiya bypass pe paani bhar gaya khoon aur dawa chahiye";
+    const coords = coordinates || [80.2680, 13.0810];
+
     const transcription = {
-      rawTranscribedText: audioText,
+      rawTranscribedText: text,
       detectedLanguage: "hi-IN (Hindi Dialect)",
       confidence: 0.96,
       extractedSKUs: ["BLOOD-O-NEG", "MEDICINE-SURGICAL"],
@@ -390,7 +427,7 @@ app.post("/api/voice/ingest", async (req, res) => {
     broadcast("VOICE_INGESTED", transcription);
 
     // Pipe directly into 4-R Adaptive Retrieval
-    const retrievalResult = await retrievalService.retrieveCandidates(audioText, coordinates, {
+    const retrievalResult = await retrievalService.retrieveCandidates(text, coords, {
       simulateApiTimeout: false,
       maxCandidates: 5
     });
@@ -409,6 +446,9 @@ app.post("/api/voice/ingest", async (req, res) => {
 app.post("/api/missions/simulate-movement", async (req, res) => {
   try {
     const { missionId = "MISSION-104", stepIndex = 0 } = req.body;
+    if (typeof missionId !== "string" || missionId.trim() === "") {
+      return res.status(400).json({ success: false, error: "missionId must be a non-empty string" });
+    }
     if (!Number.isInteger(stepIndex) || stepIndex < 0) {
       return res.status(400).json({ success: false, error: "stepIndex must be a non-negative integer" });
     }
@@ -430,6 +470,12 @@ app.post("/api/missions/simulate-movement", async (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+// Unknown API routes return the same JSON shape as every endpoint,
+// instead of Express's default HTML 404 page.
+app.use("/api", (req, res) => {
+  res.status(404).json({ success: false, error: "Route not found" });
 });
 
 // Start Server & Daemon
