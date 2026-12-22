@@ -163,6 +163,12 @@ app.post("/api/allocate", async (req, res) => {
     if (typeof qty !== "number" || !Number.isFinite(qty) || qty <= 0) {
       return res.status(400).json({ success: false, error: "requestedQty must be a positive number" });
     }
+    if (typeof targetDepotId !== "string" || targetDepotId.trim() === "") {
+      return res.status(400).json({ success: false, error: "targetDepotId must be a non-empty string" });
+    }
+    if (incidentId != null && (typeof incidentId !== "string" || incidentId.trim() === "")) {
+      return res.status(400).json({ success: false, error: "incidentId must be a non-empty string" });
+    }
     const db = getDb();
     const target = await db.collection("resource_inventory").findOne({ _id: targetDepotId });
     if (!target) return res.status(404).json({ success: false, error: "Target Depot not found" });
