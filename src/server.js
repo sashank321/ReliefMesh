@@ -254,6 +254,9 @@ app.post("/api/demo/flood", async (req, res) => {
     if (typeof level !== "number" || !Number.isFinite(level) || level < 0) {
       return res.status(400).json({ success: false, error: "level must be a finite number >= 0" });
     }
+    if (typeof sensorId !== "string" || sensorId.trim() === "") {
+      return res.status(400).json({ success: false, error: "sensorId must be a non-empty string" });
+    }
     broadcast("TELEMETRY_SPIKE", { sensorId, level });
 
     const breachResult = await telemetryWorker.ingestTelemetryReading(sensorId, level);
