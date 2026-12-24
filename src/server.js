@@ -377,13 +377,16 @@ app.post("/api/depots/restock", async (req, res) => {
     }
     const filter = depotId ? { _id: depotId } : {};
     
-    await db.collection("resource_inventory").updateMany(
+    const restockResult = await db.collection("resource_inventory").updateMany(
       filter,
       {
         $inc: { availableQuantity: amount, __v: 1 },
         $set: { status: "available", updatedAt: new Date() }
       }
     );
+    if (depotId && restockResult.matchedCount === 0) {
+      return res.status(404).json({ success: false, error: "Depot not found" });
+    }
 
     broadcast("DEPOTS_RESTOCKED", { depotId: depotId || "ALL", amount });
     res.json({ success: true, message: `Restocked depots (+${amount} units)` });
