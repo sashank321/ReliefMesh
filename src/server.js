@@ -31,6 +31,15 @@ app.use((err, req, res, next) => {
   }
   return next(err);
 });
+// Every POST handler destructures req.body as an object. A JSON array body
+// (the one non-object express.json() accepts) destructures to all-undefined,
+// so handlers silently run on defaults — e.g. [] restocks every depot.
+app.use((req, res, next) => {
+  if (req.method === "POST" && Array.isArray(req.body)) {
+    return res.status(400).json({ success: false, error: "Request body must be a JSON object" });
+  }
+  return next();
+});
 app.use(express.static(path.join(__dirname, "../public")));
 
 let retrievalService = null;
