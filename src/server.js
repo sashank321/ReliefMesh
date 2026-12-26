@@ -479,7 +479,11 @@ app.use("/api", (req, res) => {
 });
 
 // Start Server & Daemon
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT || 3000);
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+  console.error(`[FATAL] Invalid PORT "${process.env.PORT}": must be an integer between 1 and 65535.`);
+  process.exit(1);
+}
 
 async function startServer() {
   await connectToDatabase();
