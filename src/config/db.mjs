@@ -36,6 +36,11 @@ export async function connectToDatabase() {
     return { client, db };
   } catch (error) {
     console.error(`[MongoDB Core] Connection failed to ${redactMongoUri(MONGODB_URI)}:`, error.message);
+    // Reset state: otherwise getClient() returns this dead client (instead
+    // of throwing "not connected" like getDb()) and its topology leaks.
+    await client?.close().catch(() => {});
+    client = null;
+    db = null;
     throw error;
   }
 }
