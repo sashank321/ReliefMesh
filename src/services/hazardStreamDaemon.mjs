@@ -191,14 +191,6 @@ export class HazardStreamDaemon extends EventEmitter {
             return;
           }
 
-          // Register event in processed_events ledger
-          await db.collection("processed_events").insertOne({
-            eventId: eventIdStr,
-            operationType: change.operationType,
-            targetCollection: "hazard_perimeters",
-            processedAt: new Date()
-          });
-
           console.log(`\n[CHANGE EVENT] Received ${change.operationType} on hazard_perimeters: ${change.documentKey._id}`);
           const postDoc = change.fullDocument;
           const preDoc = change.fullDocumentBeforeChange;
@@ -291,6 +283,16 @@ export class HazardStreamDaemon extends EventEmitter {
             { $set: { lastResumeToken: change._id, updatedAt: new Date() } },
             { upsert: true }
           );
+
+          // Register event in processed_events only after reroute + checkpoint
+          // succeed: marking it earlier would make the dedup check above
+          // suppress redelivery of an event whose handling actually failed.
+          await db.collection("processed_events").insertOne({
+            eventId: eventIdStr,
+            operationType: change.operationType,
+            targetCollection: "hazard_perimeters",
+            processedAt: new Date()
+          });
 
           // Step 5: Calculate End-to-End Freshness Invariant (tau)
           const totalTauMs = Date.now() - tStart;
