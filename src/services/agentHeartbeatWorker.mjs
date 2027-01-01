@@ -6,6 +6,7 @@ export class AgentHeartbeatWorker extends EventEmitter {
     super();
     this.db = db;
     this.intervalId = null;
+    this.pulseInFlight = false;
     this.simulatedDeadAgents = new Set();
   }
 
@@ -20,12 +21,18 @@ export class AgentHeartbeatWorker extends EventEmitter {
     if (this.intervalId) return;
 
     this.intervalId = setInterval(async () => {
+      // Skip this tick if the previous pulse is still running: a slow DB
+      // must not stack up concurrent pulses and out-of-order consensus events.
+      if (this.pulseInFlight) return;
+      this.pulseInFlight = true;
       try {
         await this.pulseHeartbeats();
         const consensus = await this.evaluateFleetConsensus();
         this.emit("consensus_updated", consensus);
       } catch (err) {
         console.error("[HEARTBEAT WORKER ERROR]:", err.message);
+      } finally {
+        this.pulseInFlight = false;
       }
     }, intervalMs);
 
