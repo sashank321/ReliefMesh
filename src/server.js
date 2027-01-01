@@ -144,6 +144,9 @@ app.post("/api/retrieve", async (req, res) => {
     if (!Number.isInteger(maxCandidates) || maxCandidates < 1 || maxCandidates > 20) {
       return res.status(400).json({ success: false, error: "maxCandidates must be an integer between 1 and 20" });
     }
+    if (simulateTimeout != null && typeof simulateTimeout !== "boolean") {
+      return res.status(400).json({ success: false, error: "simulateTimeout must be a boolean" });
+    }
     if (query != null && typeof query !== "string") {
       return res.status(400).json({ success: false, error: "query must be a string" });
     }
