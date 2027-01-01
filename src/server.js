@@ -4,7 +4,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
-import { connectToDatabase, getDb } from "./config/db.mjs";
+import { connectToDatabase, getDb, closeDatabase } from "./config/db.mjs";
 import { bootstrapDatabase } from "./database/bootstrapDatabase.mjs";
 import { seedData } from "./database/seedData.mjs";
 import { AdaptiveRetrievalService } from "./services/adaptiveRetrievalService.mjs";
@@ -547,3 +547,32 @@ startServer().catch(err => {
   console.error("[FATAL] Server launch failure:", err);
   process.exit(1);
 });
+
+// Graceful shutdown: on SIGTERM/SIGINT (deploy stop, Ctrl+C) stop taking
+// work, stop the daemons, drain HTTP, then close the MongoDB pool instead
+// of being killed mid-request. Force-exit if draining stalls.
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[SHUTDOWN] ${signal} received, shutting down gracefully...`);
+  setTimeout(() => process.exit(1), 10000).unref();
+  agentHeartbeatWorker?.stopHeartbeats();
+  try {
+    await hazardDaemon?.stopDaemon();
+  } catch (err) {
+    console.error("[SHUTDOWN] Hazard daemon stop failed:", err.message);
+  }
+  wss.clients.forEach(client => client.terminate());
+  wss.close();
+  server.close(async () => {
+    try {
+      await closeDatabase();
+    } catch (err) {
+      console.error("[SHUTDOWN] Database close failed:", err.message);
+    }
+    process.exit(0);
+  });
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
