@@ -24,8 +24,9 @@ export class TelemetryStreamWorker {
     });
 
     // 2. Fetch previous reading within 2-minute sliding window to compute derivative ($derivative simulation)
+    const windowStart = new Date(now.getTime() - 2 * 60 * 1000);
     const previous = await db.collection("sensor_telemetry")
-      .find({ sensorId, timestamp: { $lt: now } })
+      .find({ sensorId, timestamp: { $gte: windowStart, $lt: now } })
       .sort({ timestamp: -1 })
       .limit(1)
       .toArray();
