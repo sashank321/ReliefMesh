@@ -59,7 +59,17 @@ function broadcast(type, payload) {
 }
 
 // WebSocket Connection Lifecycle
+// Both the server and each client socket are EventEmitters: an unhandled
+// "error" event (e.g. a client dropping mid-frame) throws and takes the
+// whole process down, so log socket errors instead of crashing.
+wss.on("error", (err) => {
+  console.error("WebSocket server error:", err);
+});
+
 wss.on("connection", async (ws) => {
+  ws.on("error", (err) => {
+    console.error("WebSocket client error:", err);
+  });
   try {
     const db = getDb();
     const isMaster = await db.command({ hello: 1 });
