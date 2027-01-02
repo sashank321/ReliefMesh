@@ -195,6 +195,7 @@ export class AllocationWorker {
     const depots = await db.collection("resource_inventory").find({}).toArray();
 
     let totalNegativeViolations = 0;
+    let totalOverCapacityViolations = 0;
     let totalDepotsVerified = depots.length;
     let totalStockAllocated = 0;
     let totalAvailable = 0;
@@ -202,6 +203,9 @@ export class AllocationWorker {
     for (const d of depots) {
       if (d.availableQuantity < 0) {
         totalNegativeViolations++;
+      }
+      if (Number.isFinite(d.totalCapacity) && d.availableQuantity > d.totalCapacity) {
+        totalOverCapacityViolations++;
       }
       totalAvailable += d.availableQuantity;
       if (Array.isArray(d.allocations)) {
@@ -212,8 +216,9 @@ export class AllocationWorker {
     }
 
     return {
-      invariantHold: totalNegativeViolations === 0,
+      invariantHold: totalNegativeViolations === 0 && totalOverCapacityViolations === 0,
       overAllocations: totalNegativeViolations,
+      overCapacityViolations: totalOverCapacityViolations,
       totalDepotsVerified,
       totalAvailableUnits: totalAvailable,
       totalUnitsAllocated: totalStockAllocated,
